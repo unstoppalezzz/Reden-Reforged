@@ -167,7 +167,9 @@ object UndoMixinHelper {
     @JvmStatic
     fun isFrozen(pos: BlockPos, tick: Int): Boolean = frozenUntil(pos, tick) != -1
 
-    private class HeldPlate(val level: ServerLevel, val entities: MutableSet<java.util.UUID>)
+    private const val PLATE_HOLD_MAX_TICKS = 10
+
+    private class HeldPlate(val level: ServerLevel, val entities: MutableSet<java.util.UUID>, val expireTick: Int)
 
     private val suppressedPlates = HashMap<Long, HeldPlate>()
 
@@ -185,8 +187,9 @@ object UndoMixinHelper {
             if (!released) return@forEach
             val inside = world.getEntities(null as Entity?, net.minecraft.world.phys.AABB(pos))
             if (inside.isEmpty()) return@forEach
-            suppressedPlates[pos.asLong()] = HeldPlate(world, inside.mapTo(HashSet()) { it.uuid })
-            if (isDebug) debugLogger("[plate] undo released ${pos.toShortString()} under ${inside.map { it.type.descriptionId }}, holding it until they step off")
+            val expire = com.github.unstoppalezzz.reden.utils.server.tickCount + PLATE_HOLD_MAX_TICKS
+            suppressedPlates[pos.asLong()] = HeldPlate(world, inside.mapTo(HashSet()) { it.uuid }, expire)
+            if (isDebug) debugLogger("[plate] undo released ${pos.toShortString()} under ${inside.map { it.type.descriptionId }}, holding it until they step off (max until tick $expire)")
         }
     }
 
@@ -196,7 +199,12 @@ object UndoMixinHelper {
 
     private fun releaseSteppedOffPlates() {
         if (suppressedPlates.isEmpty()) return
+        val now = com.github.unstoppalezzz.reden.utils.server.tickCount
         suppressedPlates.entries.removeIf { (posLong, held) ->
+            if (now >= held.expireTick) {
+                if (isDebug) debugLogger("[plate] hold at ${BlockPos.of(posLong).toShortString()} expired")
+                return@removeIf true
+            }
             val area = net.minecraft.world.phys.AABB(BlockPos.of(posLong))
             held.entities.removeIf { uuid ->
                 val entity = held.level.getEntity(uuid)
@@ -725,7 +733,7 @@ object UndoMixinHelper {
     @Suppress("unused")
     @JvmStatic
     fun playerStartRecording(player: ServerPlayer) = playerStartRecording(player, PlayerData.UndoRecord.Cause.UNKNOWN)
-    const val PLATE_MERGE_TICKS = 2
+    const val PLATE_MERGE_TICKS = 20
 
     private class StartedRecord(val player: java.util.UUID, val id: Long, val tick: Int)
     private var lastMergeableRecord: StartedRecord? = null
@@ -752,6 +760,7 @@ object UndoMixinHelper {
                 ?.let { undoRecordsMap[it.id] }
                 ?.takeIf { it.cause == cause && playerView.undo.lastOrNull() === it }
             if (merged != null) {
+                lastMergeableRecord = StartedRecord(player.uuid, merged.id, now)
                 playerView.isRecording = true
                 if (isDebug) debugLogger("[record] merged into ${merged.id} cause=$cause player=${player.scoreboardName} tick=$now")
                 undoRecords.add(UndoRecordEntry(merged.id, merged, "player recording/${player.scoreboardName}/$cause"))

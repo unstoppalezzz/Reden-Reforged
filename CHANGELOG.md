@@ -1,4 +1,3 @@
-# 0.11.7
+# 0.11.8
 
-- bug fixes
-- added 1.18 - 17 support
+- added axiom and catpure and playback support

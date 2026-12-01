@@ -290,7 +290,6 @@ class Undo(
 
             if (isUndo) {
                 UndoMixinHelper.dropPendingTicks(world, record.data.keys.map(BlockPos::of), record.id)
-                UndoMixinHelper.suppressPlatePresses(world, restoredPositions)
             }
 
             //? if >=26.1 {
@@ -407,6 +406,8 @@ class Undo(
                     }
                 }
             }
+
+            if (isUndo) UndoMixinHelper.suppressPlatePresses(world, restoredPositions)
 
             //? if <26.1 {
             /*movingRestores.forEach { (dest, _, _) ->
