@@ -7,4 +7,7 @@ interface BlockEntityInterface {
 
     @JvmName("saveLastNbt\$reden")
     fun saveLastNbt()
+
+    @get:JvmName("getSnapshotVersion\$reden")
+    val snapshotVersion: Int
 }

@@ -68,7 +68,7 @@ public abstract class MixinServerWorld {
     private void beforeProcessBlockEvent(BlockEventData event, CallbackInfoReturnable<Boolean> cir) {
         long undoId = ((UndoableAccess) event).getUndoId$reden();
         long attributed = UndoMixinHelper.attributedRecordId(undoId);
-        UndoMixinHelper.pushRecord(attributed, () -> "block event/" + MultiVersionKt.getPosCompat(event).toShortString());
+        UndoMixinHelper.pushRecord(attributed, () -> "block event");
         if (DebugKt.isDebug()) {
             DebugKt.debugLogger.invoke("[block event] running at " + MultiVersionKt.getPosCompat(event).toShortString() + " block=" + MultiVersionKt.getBlockCompat(event)
                     + " params=" + MultiVersionKt.getParamACompat(event) + "/" + MultiVersionKt.getParamBCompat(event)
@@ -86,7 +86,7 @@ public abstract class MixinServerWorld {
             )
     )
     private void afterProcessBlockEvent(BlockEventData event, CallbackInfoReturnable<Boolean> cir) {
-        UndoMixinHelper.popRecord(() -> "block event/" + MultiVersionKt.getPosCompat(event).toShortString());
+        UndoMixinHelper.popRecord(() -> "block event");
     }
 
     @Inject(
@@ -100,7 +100,7 @@ public abstract class MixinServerWorld {
     @Inject(method = "blockEvent", at = @At("HEAD"), cancellable = true)
     private void beforeAddBlockEvent(BlockPos pos, net.minecraft.world.level.block.Block block, int id, int param, CallbackInfo ci) {
         if (UndoMixinHelper.isFrozen(pos, com.github.unstoppalezzz.reden.utils.UtilsKt.getServer().getTickCount())) {
-            DebugKt.debugLogger.invoke("[block event] cancelled at frozen " + pos.toShortString() + " block=" + block);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("[block event] cancelled at frozen " + pos.toShortString() + " block=" + block);
             ci.cancel();
         }
     }

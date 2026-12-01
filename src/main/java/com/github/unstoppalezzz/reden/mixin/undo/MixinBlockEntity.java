@@ -50,11 +50,17 @@ public abstract class MixinBlockEntity implements BlockEntityInterface {
     @Unique CompoundTag lastSavedNbt = null;
     @Unique int lastSaveTime = 0;
     @Unique Object lastComponents = null;
+    @Unique int reden$snapshotVersion = 0;
+
+    @Override
+    public int getSnapshotVersion$reden() {
+        return reden$snapshotVersion;
+    }
 
     @Override
     public void saveLastNbt$reden() {
         if (level != null && !level.isClientSide()) {
-            DebugKt.debugLogger.invoke("before saving lastNBT at " + worldPosition.toShortString() + ", nbt=" + lastSavedNbt + ", components=" + components);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("before saving lastNBT at " + worldPosition.toShortString() + ", nbt=" + lastSavedNbt + ", components=" + components);
             if (lastSaveTime == com.github.unstoppalezzz.reden.utils.UtilsKt.getServer().getTickCount()) {
                 return;
             }
@@ -64,9 +70,10 @@ public abstract class MixinBlockEntity implements BlockEntityInterface {
 
     @Unique
     private void reden$snapshot(String cause) {
+        reden$snapshotVersion++;
         if (isComponentsValid(components)) {
             lastComponents = components;
-            DebugKt.debugLogger.invoke("saved lastComponents at " + worldPosition.toShortString() + ", cause=" + cause + ", " + lastComponents);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("saved lastComponents at " + worldPosition.toShortString() + ", cause=" + cause + ", " + lastComponents);
         } else if (level != null) {
 //? if >= 26.1 {
             try {
@@ -89,7 +96,7 @@ public abstract class MixinBlockEntity implements BlockEntityInterface {
 *///?} else {
             /*lastSavedNbt = this.save(new CompoundTag());
 *///?}
-            DebugKt.debugLogger.invoke("saved lastNBT at " + worldPosition.toShortString() + ", cause=" + cause + ", " + lastSavedNbt);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("saved lastNBT at " + worldPosition.toShortString() + ", cause=" + cause + ", " + lastSavedNbt);
         }
 //? if =1.21.5 || =1.21.7 || =1.21.8 {
         /*if (level instanceof ServerLevel serverLevel) {
@@ -108,13 +115,13 @@ public abstract class MixinBlockEntity implements BlockEntityInterface {
     @Override
     public @Nullable Object getLastSavedNbt$reden() {
         if (isComponentsValid(lastComponents)) {
-            DebugKt.debugLogger.invoke("getLastSavedNbt at " + worldPosition.toShortString() + ", using lastComponents=" + lastComponents);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("getLastSavedNbt at " + worldPosition.toShortString() + ", using lastComponents=" + lastComponents);
             return lastComponents;
         } else if (lastSavedNbt != null) {
-            DebugKt.debugLogger.invoke("getLastSavedNbt at " + worldPosition.toShortString() + ", using lastSavedNbt=" + lastSavedNbt);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("getLastSavedNbt at " + worldPosition.toShortString() + ", using lastSavedNbt=" + lastSavedNbt);
             return lastSavedNbt;
         } else {
-            DebugKt.debugLogger.invoke("getLastSavedNbt at " + worldPosition.toShortString() + ", no saved data");
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("getLastSavedNbt at " + worldPosition.toShortString() + ", no saved data");
             return null;
         }
     }
@@ -144,7 +151,8 @@ public abstract class MixinBlockEntity implements BlockEntityInterface {
             at = @At("TAIL")
     )
     private void reden$snapshotOnLevelSet(CallbackInfo ci) {
-        if (level instanceof ServerLevel && lastSavedNbt == null && lastComponents == null) {
+        if (level instanceof ServerLevel && lastSavedNbt == null && lastComponents == null
+                && !((Object) this instanceof net.minecraft.world.level.block.piston.PistonMovingBlockEntity)) {
             reden$snapshot("level set");
         }
     }
@@ -158,11 +166,12 @@ public abstract class MixinBlockEntity implements BlockEntityInterface {
             at = @At("TAIL")
     )
     private void onReadNbt(CallbackInfo ci) {
-        DebugKt.debugLogger.invoke("init: before saving lastNBT at " + worldPosition.toShortString() + ", data=" + lastSavedNbt);
+        reden$snapshotVersion++;
+        if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("init: before saving lastNBT at " + worldPosition.toShortString() + ", data=" + lastSavedNbt);
             if (lastSavedNbt == null && lastComponents == null) {
             if (isComponentsValid(components)) {
                 lastComponents = components;
-                DebugKt.debugLogger.invoke("init: saved lastComponents at " + worldPosition.toShortString() + ", cause=reden init, " + lastComponents);
+                if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("init: saved lastComponents at " + worldPosition.toShortString() + ", cause=reden init, " + lastComponents);
             } else if (level != null) {
 //? if >= 26.1 {
                 try {
@@ -185,10 +194,10 @@ public abstract class MixinBlockEntity implements BlockEntityInterface {
 *///?} else {
                 /*lastSavedNbt = this.save(new CompoundTag());
 *///?}
-                DebugKt.debugLogger.invoke("init: saved lastNBT at " + worldPosition.toShortString() + ", cause=reden init, " + lastSavedNbt);
+                if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("init: saved lastNBT at " + worldPosition.toShortString() + ", cause=reden init, " + lastSavedNbt);
             }
         } else {
-            DebugKt.debugLogger.invoke("init: skip saving lastNBT at " + worldPosition.toShortString());
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("init: skip saving lastNBT at " + worldPosition.toShortString());
         }
     }
 }

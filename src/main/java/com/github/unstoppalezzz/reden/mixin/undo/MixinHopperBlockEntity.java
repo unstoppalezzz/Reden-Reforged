@@ -9,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,6 +22,15 @@ public abstract class MixinHopperBlockEntity implements UndoableAccess {
 
     @Unique
     private boolean reden$pushedRecordThisTick;
+
+    @Shadow
+    private int cooldownTime;
+
+    @Unique
+    private int reden$seenSnapshotVersion = -1;
+
+    @Unique
+    private int reden$snapshotCooldown = Integer.MIN_VALUE;
 
     @Override
     public long getUndoId$reden() {
@@ -40,7 +50,13 @@ public abstract class MixinHopperBlockEntity implements UndoableAccess {
             MixinHopperBlockEntity self = (MixinHopperBlockEntity) (Object) blockEntity;
             boolean recordingActive = UndoMixinHelper.INSTANCE.getRecording() != null;
             if (recordingActive || self.undoId != 0) {
-                ((BlockEntityInterface) blockEntity).saveLastNbt$reden();
+                BlockEntityInterface be = (BlockEntityInterface) blockEntity;
+                if (be.getSnapshotVersion$reden() != self.reden$seenSnapshotVersion
+                        || self.cooldownTime != self.reden$snapshotCooldown) {
+                    be.saveLastNbt$reden();
+                    self.reden$seenSnapshotVersion = be.getSnapshotVersion$reden();
+                    self.reden$snapshotCooldown = self.cooldownTime;
+                }
             }
 
             if (!recordingActive && self.undoId != 0) {

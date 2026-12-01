@@ -39,14 +39,14 @@ public class MixinPistonEntity implements UndoableAccess {
 
     @Inject(method = "finalTick", at = @At("HEAD"))
     private void beforeFinish(CallbackInfo ci) {
-        if (undoId != 0) {
+        if (undoId != 0 && DebugKt.isDebug()) {
             DebugKt.debugLogger.invoke("---Piston finishing, setting it to record "+ undoId);
         }
     }
 
     @Inject(method = "finalTick", at = @At("RETURN"))
     private void afterFinish(CallbackInfo ci) {
-        if (undoId != 0) {
+        if (undoId != 0 && DebugKt.isDebug()) {
             DebugKt.debugLogger.invoke("---Piston finished, removing it from record "+ undoId);
         }
     }

@@ -56,9 +56,9 @@ public abstract class MixinPressurePlateBlock {
             id = UndoMixinHelper.recordIdForEntity(entity.getUUID());
         }
         if (id != 0) {
-            DebugKt.debugLogger.invoke("[plate] " + entity.getType() + " at " + pos.toShortString() + " pressed plate, using record " + id);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("[plate] " + entity.getType() + " at " + pos.toShortString() + " pressed plate, using record " + id);
             UndoMixinHelper.pushRecord(id, () -> "pressure plate entity/" + pos.toShortString());
-        } else if (!level.isClientSide() && UndoMixinHelper.INSTANCE.getRecording() == null) {
+        } else if (DebugKt.isDebug() && !level.isClientSide() && UndoMixinHelper.INSTANCE.getRecording() == null) {
             DebugKt.debugLogger.invoke("[plate] " + entity.getType() + " " + entity.getUUID() + " at " + pos.toShortString() + " pressed plate with NO record");
         }
         reden$pushed.push(id != 0);

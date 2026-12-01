@@ -75,7 +75,7 @@ public abstract class MixinSchedule<T> implements TickListAccess {
     *///?}
         long undoId = ((UndoableAccess) scheduledTick).getUndoId$reden();
         long attributed = UndoMixinHelper.attributedRecordId(undoId);
-        UndoMixinHelper.pushRecord(attributed, () -> "scheduled tick/" + pos.toShortString());
+        UndoMixinHelper.pushRecord(attributed, () -> "scheduled tick");
         if (DebugKt.isDebug()) {
             DebugKt.debugLogger.invoke("[tick] running at " + pos.toShortString() + " type=" + type
                     + " undoId=" + undoId + " attributed=" + attributed
@@ -102,12 +102,10 @@ public abstract class MixinSchedule<T> implements TickListAccess {
     )
     //? if >=1.18 {
     private <T> void afterRunSchedule(BiConsumer<BlockPos, T> biConsumer, CallbackInfo ci, @Local ScheduledTick scheduledTick) {
-        BlockPos pos = scheduledTick.pos();
     //?} else {
     /*private void afterRunSchedule(CallbackInfo ci, @Local TickNextTickData<T> scheduledTick) {
-        BlockPos pos = scheduledTick.pos;
     *///?}
-        UndoMixinHelper.popRecord(() -> "scheduled tick/" + pos.toShortString());
+        UndoMixinHelper.popRecord(() -> "scheduled tick");
     }
 
     @WrapOperation(
@@ -146,7 +144,7 @@ public abstract class MixinSchedule<T> implements TickListAccess {
             return;
         }
         long deferredTo = triggerTick + (until - now) + 1;
-        DebugKt.debugLogger.invoke("[tick] frozen at " + tickPos.toShortString() + " until=" + until + " now=" + now
+        if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("[tick] frozen at " + tickPos.toShortString() + " until=" + until + " now=" + now
                 + ", DEFERRED (not dropped) to " + deferredTo);
         //? if >=1.18 {
         ((LevelTicks) (Object) this).schedule(new ScheduledTick(scheduledTick.type(), tickPos, deferredTo, 0L));
@@ -189,7 +187,7 @@ public abstract class MixinSchedule<T> implements TickListAccess {
     *///?}
         long id = UndoMixinHelper.inheritedRecordId();
         if (id != 0) {
-            DebugKt.debugLogger.invoke("Scheduled tick at " + pos + ", adding it into record " + id);
+            if (DebugKt.isDebug()) DebugKt.debugLogger.invoke("Scheduled tick at " + pos + ", adding it into record " + id);
             ((UndoableAccess) scheduledTick).setUndoId$reden(id);
         } else if (DebugKt.isDebug()) {
             DebugKt.debugLogger.invoke("Scheduled tick at " + pos + " with NO record (trigger tick " + triggerTick + ")");

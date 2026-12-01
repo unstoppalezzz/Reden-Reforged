@@ -40,7 +40,6 @@ import com.github.unstoppalezzz.reden.utils.isDebug
 
 
 object UndoMixinHelper {
-    private const val PRIMARY_CAPTURE_RADIUS = 2
     private const val SECONDARY_CAPTURE_RADIUS = 2
     private const val COMPARATOR_HOPPER_CAPTURE_RADIUS = 2
 
@@ -89,32 +88,6 @@ object UndoMixinHelper {
         if (isDirectTrigger) return false
         resetPerTickThrottlesIfNeeded(com.github.unstoppalezzz.reden.utils.server.tickCount)
         return !genericOriginsExpandedThisTick.add(origin.asLong())
-    }
-
-    private fun collectNearbyCapturePositions(origin: BlockPos, radius: Int): LinkedHashSet<BlockPos> {
-        val positions = linkedSetOf<BlockPos>()
-        for (dx in -radius..radius) {
-            for (dy in -radius..radius) {
-                for (dz in -radius..radius) {
-                    positions += BlockPos(origin.x + dx, origin.y + dy, origin.z + dz)
-                }
-            }
-        }
-        return positions
-    }
-
-    private fun collectPrimaryCapturePositions(origin: BlockPos): LinkedHashSet<BlockPos> =
-        collectNearbyCapturePositions(origin, PRIMARY_CAPTURE_RADIUS)
-
-    private fun collectSecondaryCapturePositions(origin: BlockPos): LinkedHashSet<BlockPos> {
-        val primary = collectPrimaryCapturePositions(origin)
-        val secondary = collectNearbyCapturePositions(origin, SECONDARY_CAPTURE_RADIUS)
-        secondary.removeAll(primary)
-        return secondary
-    }
-
-    private fun collectExpandedCapturePositions(origin: BlockPos, radius: Int = SECONDARY_CAPTURE_RADIUS): LinkedHashSet<BlockPos> {
-        return collectNearbyCapturePositions(origin, radius)
     }
 
     private fun isRelevantRedstoneComponent(state: BlockState): Boolean {
@@ -263,13 +236,20 @@ object UndoMixinHelper {
 
     fun dropPendingTicks(world: ServerLevel, positions: Collection<BlockPos>, minUndoId: Long) {
         if (positions.isEmpty() || minUndoId == 0L) return
+        var minX = Int.MAX_VALUE; var minY = Int.MAX_VALUE; var minZ = Int.MAX_VALUE
+        var maxX = Int.MIN_VALUE; var maxY = Int.MIN_VALUE; var maxZ = Int.MIN_VALUE
+        for (p in positions) {
+            if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x
+            if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y
+            if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z
+        }
         val box = net.minecraft.world.level.levelgen.structure.BoundingBox(
-            positions.minOf { it.x } - PENDING_TICK_MARGIN, positions.minOf { it.y } - PENDING_TICK_MARGIN, positions.minOf { it.z } - PENDING_TICK_MARGIN,
-            positions.maxOf { it.x } + PENDING_TICK_MARGIN, positions.maxOf { it.y } + PENDING_TICK_MARGIN, positions.maxOf { it.z } + PENDING_TICK_MARGIN
+            minX - PENDING_TICK_MARGIN, minY - PENDING_TICK_MARGIN, minZ - PENDING_TICK_MARGIN,
+            maxX + PENDING_TICK_MARGIN, maxY + PENDING_TICK_MARGIN, maxZ + PENDING_TICK_MARGIN
         )
         tickClearFilter = java.util.function.Predicate { tick ->
             val id = (tick as UndoableAccess).undoId
-            (id >= minUndoId).also { if (it) debugLogger("[undo] dropping pending tick $tick (undoId=$id)") }
+            (id >= minUndoId).also { if (it && isDebug) debugLogger("[undo] dropping pending tick $tick (undoId=$id)") }
         }
         blockEventClearFilter = java.util.function.Predicate { event ->
             val id = (event as UndoableAccess).undoId
@@ -429,29 +409,27 @@ object UndoMixinHelper {
         }
     }
 
+    private val DIRECTIONS: Array<Direction> = Direction.values()
+
     private fun captureNearbyComparatorOrHopperNeighbors(world: ServerLevel, pos: BlockPos) {
-        for (dir in Direction.values()) {
+        for (dir in DIRECTIONS) {
             val npos = pos.relative(dir)
             captureBaselineIfAbsent(world, npos)
         }
 
-        val localCandidates = linkedSetOf<BlockPos>()
         for (dx in -COMPARATOR_HOPPER_CAPTURE_RADIUS..COMPARATOR_HOPPER_CAPTURE_RADIUS) {
             for (dy in -COMPARATOR_HOPPER_CAPTURE_RADIUS..COMPARATOR_HOPPER_CAPTURE_RADIUS) {
                 for (dz in -COMPARATOR_HOPPER_CAPTURE_RADIUS..COMPARATOR_HOPPER_CAPTURE_RADIUS) {
                     if (dx == 0 && dy == 0 && dz == 0) continue
-                    localCandidates += BlockPos(pos.x + dx, pos.y + dy, pos.z + dz)
+                    val candidate = BlockPos(pos.x + dx, pos.y + dy, pos.z + dz)
+                    val state = world.getBlockState(candidate)
+                    if (state.block == Blocks.AIR) continue
+                    if (state.block == Blocks.REDSTONE_WIRE || state.block is net.minecraft.world.level.block.BaseRailBlock ||
+                        isRelevantRedstoneComponent(state) || state.block == Blocks.HOPPER || state.block == Blocks.COMPARATOR
+                    ) {
+                        captureBaselineIfAbsent(world, candidate)
+                    }
                 }
-            }
-        }
-
-        for (candidate in localCandidates) {
-            val state = world.getBlockState(candidate)
-            if (state.block == Blocks.AIR) continue
-            if (state.block == Blocks.REDSTONE_WIRE || state.block is net.minecraft.world.level.block.BaseRailBlock ||
-                isRelevantRedstoneComponent(state) || state.block == Blocks.HOPPER || state.block == Blocks.COMPARATOR
-            ) {
-                captureBaselineIfAbsent(world, candidate)
             }
         }
     }
@@ -477,14 +455,21 @@ object UndoMixinHelper {
                 return
             }
 
-            val candidates = collectExpandedCapturePositions(pos, radius)
-            for (candidate in candidates) {
-                val state = world.getBlockState(candidate)
-                if (state.block == Blocks.AIR) continue
-                if (candidate == pos || state.block == Blocks.REDSTONE_WIRE || state.block is net.minecraft.world.level.block.BaseRailBlock ||
-                    isRelevantRedstoneComponent(state)
-                ) {
-                    captureBaselineIfAbsent(world, candidate)
+            syncScanCache()
+            if (!scanCacheCubeOrigins.add(pos.asLong() * 31 + radius)) return
+
+            for (dx in -radius..radius) {
+                for (dy in -radius..radius) {
+                    for (dz in -radius..radius) {
+                        val candidate = BlockPos(pos.x + dx, pos.y + dy, pos.z + dz)
+                        val state = world.getBlockState(candidate)
+                        if (state.block == Blocks.AIR) continue
+                        if ((dx == 0 && dy == 0 && dz == 0) || state.block == Blocks.REDSTONE_WIRE ||
+                            state.block is net.minecraft.world.level.block.BaseRailBlock || isRelevantRedstoneComponent(state)
+                        ) {
+                            captureBaselineIfAbsent(world, candidate)
+                        }
+                    }
                 }
             }
 
@@ -509,16 +494,34 @@ object UndoMixinHelper {
             isRelevantRedstoneComponent(state)
     }
 
+    private val scanCacheExpanded = it.unimi.dsi.fastutil.longs.LongOpenHashSet()
+    private val scanCacheCubeOrigins = it.unimi.dsi.fastutil.longs.LongOpenHashSet()
+    private var scanCacheRecord: PlayerData.UndoRecord? = null
+    private var scanCacheTick = -1
+
+    private fun syncScanCache() {
+        val rec = recording
+        val tick = com.github.unstoppalezzz.reden.utils.server.tickCount
+        if (rec !== scanCacheRecord || tick != scanCacheTick) {
+            scanCacheExpanded.clear()
+            scanCacheCubeOrigins.clear()
+            scanCacheRecord = rec
+            scanCacheTick = tick
+        }
+    }
+
     private fun captureConnectedRedstoneSnapshot(world: ServerLevel, origin: BlockPos) {
         try {
-            val visited = mutableSetOf<Long>()
+            syncScanCache()
+            val visited = it.unimi.dsi.fastutil.longs.LongOpenHashSet()
             val queue = ArrayDeque<BlockPos>()
             queue.add(origin)
             visited.add(origin.asLong())
             while (queue.isNotEmpty() && visited.size <= CONNECTED_CAPTURE_LIMIT) {
                 val pos = queue.removeFirst()
                 captureBaselineIfAbsent(world, pos)
-                for (dir in Direction.values()) {
+                if (!scanCacheExpanded.add(pos.asLong()) && pos != origin) continue
+                for (dir in DIRECTIONS) {
                     val npos = pos.relative(dir)
                     val key = npos.asLong()
                     if (!visited.add(key)) continue
@@ -587,10 +590,12 @@ object UndoMixinHelper {
     }
 
     private fun isNextToLingeringRecord(pos: BlockPos): Boolean {
+        if (com.github.unstoppalezzz.reden.utils.gameFrozen) return false
+        if (com.github.unstoppalezzz.reden.utils.server.tickCount > pendingLingerExpireTick) return false
         val id = pendingLingerRecordId ?: return false
         val data = undoRecordsMap[id]?.data ?: return false
         if (data.containsKey(pos.asLong())) return true
-        for (dir in Direction.values()) {
+        for (dir in DIRECTIONS) {
             if (data.containsKey(pos.relative(dir).asLong())) return true
         }
         return false
@@ -619,6 +624,7 @@ object UndoMixinHelper {
             return
         }
 
+        if (pendingLingerRecordId == null || com.github.unstoppalezzz.reden.utils.server.tickCount > pendingLingerExpireTick) return
         if (!isChainReactionCandidate && !isNextToLingeringRecord(pos)) return
 
         withLingeringRecord(world) {
@@ -807,14 +813,15 @@ object UndoMixinHelper {
         playerView.redo
             .onEach { removeRecord(it.id) }
             .clear()
-        var sum = playerView.undo.map(PlayerData.UndoRecord::getMemorySize).sum()
+        var sum = playerView.undo.sumOf(PlayerData.UndoRecord::getMemorySize)
         val allowedUndoSizeInBytes = 30 * 1024 * 1024
         if (allowedUndoSizeInBytes >= 0) {
             while (sum > allowedUndoSizeInBytes) {
-                if (isDebug) debugLogger("[record] over memory limit ($sum bytes), dropping oldest record ${playerView.undo.first().id}")
-                removeRecord(playerView.undo.first().id)
+                val oldest = playerView.undo.first()
+                if (isDebug) debugLogger("[record] over memory limit ($sum bytes), dropping oldest record ${oldest.id}")
+                removeRecord(oldest.id)
                 playerView.undo.removeFirst()
-                sum = playerView.undo.map(PlayerData.UndoRecord::getMemorySize).sum()
+                sum -= oldest.getMemorySize()
             }
         }
     }

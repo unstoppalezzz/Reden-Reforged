@@ -32,9 +32,9 @@ private val debugAppender by lazy {
         .withFilePattern("logs/reden-debug-%i.log.gz")
         .setName("RedenDebugAppender")
         //? if >=1.19.3 {
-        .setImmediateFlush(true)
+        .setImmediateFlush(false)
         //?} else {
-        /*.withImmediateFlush(true)
+        /*.withImmediateFlush(false)
         *///?}
         .build()
         .apply { start() }

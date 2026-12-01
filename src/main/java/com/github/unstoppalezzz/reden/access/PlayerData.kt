@@ -66,7 +66,7 @@ class PlayerData(
         val beType: BlockEntityType<*>?,
         val time: Int
     ) {
-        fun getMemorySize() = 20
+        fun getMemorySize() = ENTRY_MEMORY_SIZE
     }
 
     @Suppress("INAPPLICABLE_JVM_NAME", "FunctionName")
@@ -75,6 +75,8 @@ class PlayerData(
     }
 
     companion object {
+        const val ENTRY_MEMORY_SIZE = 20
+
         fun ServerPlayer.data(): PlayerData {
             return (this as PlayerDataAccess).`reden$playerData`()
         }
@@ -105,12 +107,11 @@ ${data.map { "${BlockPos.of(it.key).toShortString()} = ${it.value.state}" }.join
                 if (state.hasBlockEntity() && beData == null) {
                     Reden.LOGGER.error("BlockEntity $be at $pos has no last saved nbt")
                 }
-                if (putNearByEntities &&
-                    world.getBlockState(pos).getCollisionShape(world, pos).toAabbs().isNotEmpty()
-                ) {
+                val shape = if (putNearByEntities) state.getCollisionShape(world, pos) else null
+                if (shape != null && shape.toAabbs().isNotEmpty()) {
                     val list = world.getEntities(
                         EntitySelector.ANY_TYPE,
-                        world.getBlockState(pos).getCollisionShape(world, pos).bounds()
+                        shape.bounds()
                             .move(pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble())
                             .inflate(0.1),
                     ) { x -> x !is ServerPlayer && x !is PrimedTnt }
@@ -134,7 +135,7 @@ ${data.map { "${BlockPos.of(it.key).toShortString()} = ${it.value.state}" }.join
             }
         }
 
-        open fun getMemorySize() = data.asSequence().map { it.value.getMemorySize() }.sum() +
+        open fun getMemorySize() = data.size * ENTRY_MEMORY_SIZE +
                 data.size * 16 +
                 entities.map { 16 + it.value.nbt.sizeInBytes() }.sum()
     }
