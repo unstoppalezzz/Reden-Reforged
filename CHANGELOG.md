@@ -1,3 +1,3 @@
-# 0.11.8
+# 0.11.9
 
-- added axiom and catpure and playback support
+- improved undo efficency and fixed presurplates undoing
