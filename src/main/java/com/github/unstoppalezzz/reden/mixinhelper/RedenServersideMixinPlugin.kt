@@ -159,6 +159,9 @@ class RedenServersideMixinPlugin : IExtension,  IMixinConfigPlugin {
     override fun getRefMapperConfig() = null
 
     override fun shouldApplyMixin(targetClassName: String, mixinClassName: String): Boolean {
+        //? if <26.4 {
+        if (mixinClassName.endsWith(".MixinBrittleIceBlock")) return false
+        //?}
         if (mixinClassName.startsWith("com.github.unstoppalezzz.reden.mixin.debugger."))
             return APPLY_DEBUGGER_MIXINS
         if (mixinClassName.startsWith("com.github.unstoppalezzz.reden.mixin.") &&

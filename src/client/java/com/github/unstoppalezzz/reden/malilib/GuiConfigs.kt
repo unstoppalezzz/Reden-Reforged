@@ -3,6 +3,7 @@ package com.github.unstoppalezzz.reden.malilib
 import com.github.unstoppalezzz.reden.Reden
 import fi.dy.masa.malilib.gui.GuiConfigsBase
 import fi.dy.masa.malilib.gui.button.ButtonGeneric
+import fi.dy.masa.malilib.gui.button.IButtonActionListener
 import fi.dy.masa.malilib.util.StringUtils
 import net.minecraft.client.gui.screens.Screen
 
@@ -19,13 +20,13 @@ class GuiConfigs(parent: Screen? = null): GuiConfigsBase(
         val finalX = ConfigGuiTab.entries.fold(10) { x, tab ->
             val button = ButtonGeneric(x, 26, -1, 20, tab.displayName)
             button.setEnabled(tab != this.tab)
-            addButton(button) { _, _ ->
+            addButton(button, IButtonActionListener { _, _ ->
                 if (tab != this.tab) {
                     this.tab = tab
                     listWidget?.resetScrollbarPosition()
                     initGui()
                 }
-            }
+            })
             button.width + x + 2
         }
     }

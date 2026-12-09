@@ -7,6 +7,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.brigadier.ParseResults;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+//? if >=26.4 {
+/*import net.minecraft.commands.ParseBox;
+*///?}
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -21,10 +24,18 @@ public class MixinCommands {
             method = "performCommand",
             at = @At(
                     value = "FIELD",
+                    //? if >=26.4 {
+                    /*target = "Lnet/minecraft/util/DevUtil;IS_RUNNING_IN_IDE:Z"
+                    *///?} else {
                     target = "Lnet/minecraft/SharedConstants;IS_RUNNING_IN_IDE:Z"
+                    //?}
             )
     )
+    //? if >=26.4 {
+    /*private static boolean printException(Operation<Boolean> original) {
+    *///?} else {
     private boolean printException(Operation<Boolean> original) {
+    //?}
         return true;
     }
 
@@ -43,7 +54,9 @@ public class MixinCommands {
             )
     )
     // performCommand returned int before 1.20.3
-    //? if >=1.20.3 {
+    //? if >=26.4 {
+    /*private static void onExecute(CommandSourceStack source, ParseBox.Result parseResult, String command, CallbackInfo ci) {
+    *///?} elif >=1.20.3 {
     private void onExecute(ParseResults<CommandSourceStack> parseResults, String command, CallbackInfo ci) {
         CommandSourceStack source = parseResults.getContext().getSource();
     //?} elif >=1.19.1 {
@@ -73,7 +86,9 @@ public class MixinCommands {
             )
     )
     // performCommand returned int before 1.20.3
-    //? if >=1.20.3 {
+    //? if >=26.4 {
+    /*private static void afterExecute(CommandSourceStack source, ParseBox.Result parseResult, String command, CallbackInfo ci) {
+    *///?} elif >=1.20.3 {
     private void afterExecute(ParseResults<CommandSourceStack> parseResults, String command, CallbackInfo ci) {
         CommandSourceStack source = parseResults.getContext().getSource();
     //?} elif >=1.19.1 {
