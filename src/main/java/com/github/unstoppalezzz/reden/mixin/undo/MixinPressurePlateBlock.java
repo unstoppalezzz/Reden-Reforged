@@ -37,7 +37,8 @@ public abstract class MixinPressurePlateBlock {
 *///?} else {
     /*private void onEntityInside(BlockState state, Level level, BlockPos pos, Entity entity, CallbackInfo ci) {
 *///?}
-        if (!level.isClientSide() && UndoMixinHelper.isPlatePressSuppressed(pos, entity)) {
+        if (level.isClientSide()) return;
+        if (UndoMixinHelper.isPlatePressSuppressed(pos, entity)) {
             ci.cancel();
             return;
         }
@@ -78,6 +79,7 @@ public abstract class MixinPressurePlateBlock {
 *///?} else {
     /*private void afterEntityInside(BlockState state, Level level, BlockPos pos, Entity entity, CallbackInfo ci) {
 *///?}
+        if (level.isClientSide()) return;
         if (entity instanceof ServerPlayer player) {
             if (!reden$playerStarted.isEmpty() && reden$playerStarted.pop()) {
                 UndoMixinHelper.playerStopRecording(player);
