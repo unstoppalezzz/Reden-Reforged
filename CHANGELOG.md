@@ -1,3 +1,3 @@
-# 0.11.9
+# 0.11.10
 
-- 26.4.1 update
+- fixed crash bug
