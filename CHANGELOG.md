@@ -1,3 +1,3 @@
-# 0.11.10
+# 0.11.11
 
-- fixed crash bug
+- added undo for coloring signs with dye and glow ink

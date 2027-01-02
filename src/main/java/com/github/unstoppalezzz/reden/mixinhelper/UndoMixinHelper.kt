@@ -645,6 +645,7 @@ object UndoMixinHelper {
     fun monitorSetBlock(blockEntity: Any?) {
         if (isRestoring) return
         if (blockEntity !is BlockEntity) return
+        if (blockEntity is net.minecraft.world.level.block.entity.SignBlockEntity) return
         val world = blockEntity.level
         if (world is ServerLevel) {
             world.modified(blockEntity.blockPos)
